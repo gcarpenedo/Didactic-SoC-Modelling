@@ -12,6 +12,7 @@
   pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-verilator mingw-w64-ucrt-x86_64-systemc make
   export SYSTEMC_INCLUDE=$MINGW_PREFIX/include SYSTEMC_LIBDIR=$MINGW_PREFIX/lib   # add to ~/.bashrc
   make repository_init                                                            # fetches vendor_ips/
+  mkdir -p build/vp
   verilator --sc --build -j 0 -Wno-fatal --top-module ibex_top_tracing --Mdir build/vp/obj -F vp/verilate/ibex.flist
   ```
 
