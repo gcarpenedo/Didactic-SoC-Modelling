@@ -1,38 +1,55 @@
+# Ibex RTL for the VP.
+# Paths are relative to this file: pass it to Verilator with -F, not -f.
+
+# Defines
++define+RVFI
++define+DV_FCOV_DISABLE
+
+# UCRT64 GCC 16: C++20 code fails to link at -Os (Verilator default). Keep C++20,
+# MSYS2 SystemC is built with it.
+-CFLAGS -O2
+
+# Include directories
++incdir+../../vendor_ips/ibex/vendor/lowrisc_ip/ip/prim/rtl
++incdir+../../vendor_ips/ibex/vendor/lowrisc_ip/dv/sv/dv_utils
++incdir+../../vendor_ips/ibex/rtl
+
 # Prim packages and dummy macros required by Ibex
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/vendor/lowrisc_ip/ip/prim/rtl/prim_ram_1p_pkg.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/vendor/lowrisc_ip/ip/prim/rtl/prim_secded_pkg.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/vendor/lowrisc_ip/ip/prim/rtl/prim_util_pkg.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/vendor/lowrisc_ip/ip/prim/rtl/prim_cipher_pkg.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/vendor/lowrisc_ip/ip/prim/rtl/prim_assert_dummy_macros.svh
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/dv/uvm/core_ibex/common/prim/prim_pkg.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/dv/uvm/core_ibex/common/prim/prim_buf.sv
+../../vendor_ips/ibex/vendor/lowrisc_ip/ip/prim/rtl/prim_ram_1p_pkg.sv
+../../vendor_ips/ibex/vendor/lowrisc_ip/ip/prim/rtl/prim_secded_pkg.sv
+../../vendor_ips/ibex/vendor/lowrisc_ip/ip/prim/rtl/prim_util_pkg.sv
+../../vendor_ips/ibex/vendor/lowrisc_ip/ip/prim/rtl/prim_cipher_pkg.sv
+../../vendor_ips/ibex/vendor/lowrisc_ip/ip/prim/rtl/prim_assert_dummy_macros.svh
+../../vendor_ips/ibex/dv/uvm/core_ibex/common/prim/prim_pkg.sv
+../../vendor_ips/ibex/vendor/lowrisc_ip/ip/prim_generic/rtl/prim_generic_buf.sv
+../../vendor_ips/ibex/dv/uvm/core_ibex/common/prim/prim_buf.sv
 
 # Clock gating
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/syn/rtl/prim_clock_gating.v
+../../vendor_ips/ibex/syn/rtl/prim_clock_gating.v
 
-# Core Ibex 
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_pkg.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_csr.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_compressed_decoder.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_decoder.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_counter.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_alu.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_fetch_fifo.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_prefetch_buffer.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_multdiv_fast.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_register_file_ff.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_ex_block.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_controller.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_cs_registers.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_pmp.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_if_stage.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_id_stage.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_load_store_unit.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_wb_stage.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_core.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_top.sv
+# Core Ibex
+../../vendor_ips/ibex/rtl/ibex_pkg.sv
+../../vendor_ips/ibex/rtl/ibex_csr.sv
+../../vendor_ips/ibex/rtl/ibex_compressed_decoder.sv
+../../vendor_ips/ibex/rtl/ibex_decoder.sv
+../../vendor_ips/ibex/rtl/ibex_counter.sv
+../../vendor_ips/ibex/rtl/ibex_alu.sv
+../../vendor_ips/ibex/rtl/ibex_fetch_fifo.sv
+../../vendor_ips/ibex/rtl/ibex_prefetch_buffer.sv
+../../vendor_ips/ibex/rtl/ibex_multdiv_fast.sv
+../../vendor_ips/ibex/rtl/ibex_register_file_ff.sv
+../../vendor_ips/ibex/rtl/ibex_ex_block.sv
+../../vendor_ips/ibex/rtl/ibex_controller.sv
+../../vendor_ips/ibex/rtl/ibex_cs_registers.sv
+../../vendor_ips/ibex/rtl/ibex_pmp.sv
+../../vendor_ips/ibex/rtl/ibex_if_stage.sv
+../../vendor_ips/ibex/rtl/ibex_id_stage.sv
+../../vendor_ips/ibex/rtl/ibex_load_store_unit.sv
+../../vendor_ips/ibex/rtl/ibex_wb_stage.sv
+../../vendor_ips/ibex/rtl/ibex_core.sv
+../../vendor_ips/ibex/rtl/ibex_top.sv
 
-# Tracer 
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_tracer_pkg.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_tracer.sv
-C:\Vivado\Didactic-SoC-Modelling\vendor_ips/ibex/rtl/ibex_top_tracing.sv
+# Tracer
+../../vendor_ips/ibex/rtl/ibex_tracer_pkg.sv
+../../vendor_ips/ibex/rtl/ibex_tracer.sv
+../../vendor_ips/ibex/rtl/ibex_top_tracing.sv

@@ -35,5 +35,6 @@ Testbench (`src/tb/tb_didactic.sv`) holds reset for 3 ms. It then loads `build/s
 | O6/O7: CSR controls | `fetch_en=0x5` is Ibex `IbexMuBiOn`. `mcountinhibit` resets to zero; `mcycle` and `minstret` are instantiated regardless of optional HPM count. | `vendor_ips/ibex/rtl/ibex_pkg.sv`, `ibex_cs_registers.sv`, `src/rtl/SS_Ctrl_reg_array.sv`. |
 | O8: CSR compiler flag | GCC 16.1 rejects CSR asm with `-march=rv32imc`; it accepts `-march=rv32imc_zicsr`. | MSYS2 UCRT64 compiler; `sw/Makefile`. |
 | O9: exact DTU base | Confirmed. At 7.939765 ms: core request to `0x01052000`, write data `0xA55A1234`, APB_2 selected. At 7.939775 ms APB access; at 7.939785 ms APB_2 ready and core grant; at 7.939795 ms core response. APB_2 carries `PADDR=0x01052000`, `PWRITE=1`, `PWDATA=0xA55A1234`. JTAG returns status zero. | `sim/vcd/dtu_base_test.vcd`, `build/logs/sim/2026-11-05_18-18_sim.log`, `sw/dtu_base_test/dtu_base_test.c`. |
+| O10: branch | `main`. | Project decision. |
 
 Other model-relevant details: simulation clock is 10 ns. UART receiver output is `sim/stdout/uart`; UART divisor is 27 at 100 MHz (about 231 kbaud). Standard `.bss` is not cleared by `crt0.S`. The Ibex simulation tracer writes `sim/trace_core*.log`.
