@@ -10,10 +10,8 @@
 
   ```sh
   pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-verilator mingw-w64-ucrt-x86_64-systemc make
-  export SYSTEMC_INCLUDE=$MINGW_PREFIX/include SYSTEMC_LIBDIR=$MINGW_PREFIX/lib   # add to ~/.bashrc
-  make repository_init                                                            # fetches vendor_ips/
-  mkdir -p build/vp
-  verilator --sc --build -j 0 -Wno-fatal --top-module ibex_top_tracing --Mdir build/vp/obj -F vp/verilate/ibex.flist
+  make repository_init   # fetches vendor_ips/
+  make -C vp run         # verilates Ibex, builds and runs the VP; output in build/vp/
   ```
 
 - `vp/verilate/ibex.flist` sets `-O2`: with this GCC, C++20 code fails to link at `-Os`, Verilator's default. Do not work around it with `-std=gnu++17`, because the MSYS2 SystemC library is built as C++20.
