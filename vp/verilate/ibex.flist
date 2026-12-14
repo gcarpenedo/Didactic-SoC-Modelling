@@ -5,9 +5,12 @@
 +define+RVFI
 +define+DV_FCOV_DISABLE
 
-# UCRT64 GCC 16: C++20 code fails to link at -Os (Verilator default). Keep C++20,
-# MSYS2 SystemC is built with it.
+# UCRT64 GCC 16: C++20 code using std::string fails to link at -Os (undefined
+# basic_string move constructor). Verilator compiles with -Os by default, placed
+# after -CFLAGS, so replace its levels too. Keep C++20: MSYS2 SystemC uses it.
 -CFLAGS -O2
+-MAKEFLAGS OPT_FAST=-O2
+-MAKEFLAGS OPT_GLOBAL=-O2
 
 # Include directories
 +incdir+../../vendor_ips/ibex/vendor/lowrisc_ip/ip/prim/rtl

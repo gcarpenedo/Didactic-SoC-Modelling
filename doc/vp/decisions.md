@@ -14,7 +14,7 @@
   make -C vp run         # verilates Ibex, builds and runs the VP; output in build/vp/
   ```
 
-- `vp/verilate/ibex.flist` sets `-O2`: with this GCC, C++20 code fails to link at `-Os`, Verilator's default. Do not work around it with `-std=gnu++17`, because the MSYS2 SystemC library is built as C++20.
+- `vp/verilate/ibex.flist` sets `-O2` for every file (`-CFLAGS` plus Verilator's `OPT_FAST` and `OPT_GLOBAL`): with this GCC, C++20 code that uses `std::string` fails to link at `-Os`, Verilator's default. Do not work around it with `-std=gnu++17`, because the MSYS2 SystemC library is built as C++20.
 - Branch: `main`.
 - Ibex: `8a3d46f095db817fafdad9de4d157ccb83a267fb` (`Bender.yml`). Wrapper: `RV32MFast`, `RV32BNone`, `RV32E=0`, FF regfile, no writeback stage/I-cache/PMP, `SecureIbex=0`, `MHPMCounterNum=0`; debug base `0x01020000`, boot `0x01040100`, fetch enable reset `0x5`.
 - Root `Bender.lock` is ignored/absent. Commits below are the currently resolved `.bender/git/checkouts`; project constraints are in `Bender.yml`.
