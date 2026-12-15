@@ -48,13 +48,13 @@ int sc_main(int argc, char** argv) {
     }
 
     // memory: one SRAM for 0x01000000-0x0101FFFF (IMEM + DMEM windows)
-    Sram sram("sram");
+    Sram sram("SRAM");
     for (size_t i = 0; i < program.size(); i++) {
         sram.write_word_backdoor(4 * i, program[i]); // offset from 0x01000000
     }
-    printf("loaded %zu words from %s\n", program.size(), argv[1]);
-    printf("check: 0x01000080 = %08x (expect 0200006f)\n", sram.read_word_backdoor(0x80));
-    printf("check: 0x0100008c = %08x (expect 010007b7)\n", sram.read_word_backdoor(0x8c));
+    printf("Loaded %zu words from %s\n", program.size(), argv[1]);
+    printf("Check: 0x01000080 = %08x (expect 0200006f)\n", sram.read_word_backdoor(0x80));
+    printf("Check: 0x0100008c = %08x (expect 010007b7)\n", sram.read_word_backdoor(0x8c));
 
     // wires
     sc_clock clk("clk", 10, SC_NS); // 100 MHz like the RTL 
@@ -109,7 +109,7 @@ int sc_main(int argc, char** argv) {
     cpu.alert_major_bus_o(nc[4]); cpu.core_sleep_o(nc[5]);
     cpu.crash_dump_o(nc_crash);
 
-    FakeImem imem("imem");
+    FakeImem imem("IMEM");
     imem.clk(clk);
     imem.req(i_req);        
     imem.addr(i_addr);
