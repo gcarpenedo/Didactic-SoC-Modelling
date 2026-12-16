@@ -16,8 +16,8 @@ SC_MODULE(ObiAdapter) {
     sc_core::sc_in<uint32_t> addr{"addr"};
     sc_core::sc_in<uint32_t> be{"be"};
     sc_core::sc_in<uint32_t> wdata{"wdata"};
+    sc_core::sc_in<bool> gnt{"gnt"};
 
-    sc_core::sc_out<bool> gnt{"gnt"};
     sc_core::sc_out<bool> rvalid{"rvalid"};
     sc_core::sc_out<bool> err{"err"};
     sc_core::sc_out<uint32_t> rdata{"rdata"};
@@ -139,8 +139,5 @@ private:
             rdata.write(0);
             err.write(false);
         }
-
-        // grant in the same cycle as request
-        gnt.write(true);
     }
 };
