@@ -8,33 +8,6 @@
 #include "models/end_of_test.h"
 #include "adapters/obi_adapter.h"
 
-// fake memory
-SC_MODULE(FakeImem) {
-    sc_in<bool> clk; 
-    sc_in<bool> req;
-    sc_in<uint32_t> addr;
-    sc_out<bool> gnt; 
-    sc_out<bool> rvalid; 
-    sc_out<uint32_t> rdata;
-
-    void tick() {
-        if (req.read()) {
-            printf("%6s  fetch 0x%08x\n", 
-                   sc_time_stamp().to_string().c_str(), 
-                   addr.read());
-        }
-        gnt.write(true); // always accept
-        rvalid.write(req.read()); // answer one cycle later
-        rdata.write(0x0000006F); // jal x0, 0
-    }
-
-    SC_CTOR(FakeImem) {
-        SC_METHOD(tick); 
-        sensitive << clk.pos();
-        dont_initialize();
-    }
-};
-
 // files and CPU
 int sc_main(int argc, char** argv) {
     Verilated::commandArgs(argc, argv); // required by the Ibex tracer
@@ -57,25 +30,24 @@ int sc_main(int argc, char** argv) {
         sram.write_word_backdoor(4 * i, program[i]); // offset from 0x01000000
     }
     printf("Loaded %zu words from %s\n", program.size(), argv[1]);
-    printf("Check: 0x01000080 = %08x (expect 0200006f)\n", sram.read_word_backdoor(0x80));
-    printf("Check: 0x0100008c = %08x (expect 010007b7)\n", sram.read_word_backdoor(0x8c));
 
     // wires
     sc_clock clk("clk", 10, SC_NS); // 100 MHz like the RTL 
     sc_signal<bool> rst_n; 
-    sc_signal<bool> i_req, i_gnt, i_rvalid; // instruction port
+    sc_signal<bool> i_req, i_gnt, i_rvalid, i_err; // instruction port
     sc_signal<uint32_t> i_addr, i_rdata; 
-    sc_signal<bool> d_req, d_we; // data port
-    sc_signal<uint32_t> d_be, d_addr, d_wdata, d_wintg; 
+    sc_signal<bool> d_req, d_we, d_gnt, d_rvalid, d_err; // data port
+    sc_signal<uint32_t> d_be, d_addr, d_wdata, d_rdata, d_wintg; 
 
     // constants 
     sc_signal<bool> lo, hi;
-    sc_signal<uint32_t> zero, boot_addr, fetch_en;
+    sc_signal<uint32_t> zero, boot_addr, fetch_en, be_full;
     sc_signal<uint64_t> zero64;
     sc_signal<sc_bv<128>> zero128;
     hi.write(true);
     boot_addr.write(0x01000000); // first fetch at boot_addr + 0x80
     fetch_en.write(0x5); // Ibex "on" value
+    be_full.write(0xF);
 
     // ignored outputs
     sc_signal<bool> nc[6];
@@ -92,15 +64,15 @@ int sc_main(int argc, char** argv) {
     cpu.instr_req_o(i_req);       cpu.instr_addr_o(i_addr);
     cpu.instr_gnt_i(i_gnt);       cpu.instr_rvalid_i(i_rvalid);
     cpu.instr_rdata_i(i_rdata);   cpu.instr_rdata_intg_i(zero);
-    cpu.instr_err_i(lo);
+    cpu.instr_err_i(i_err);
 
     // data port: nobody answers yet
     cpu.data_req_o(d_req);        cpu.data_addr_o(d_addr);
     cpu.data_we_o(d_we);          cpu.data_be_o(d_be);
     cpu.data_wdata_o(d_wdata);    cpu.data_wdata_intg_o(d_wintg);
-    cpu.data_gnt_i(lo);           cpu.data_rvalid_i(lo);
-    cpu.data_rdata_i(zero);       cpu.data_rdata_intg_i(zero);
-    cpu.data_err_i(lo);
+    cpu.data_gnt_i(d_gnt);        cpu.data_rvalid_i(d_rvalid);
+    cpu.data_rdata_i(d_rdata);    cpu.data_rdata_intg_i(zero);
+    cpu.data_err_i(d_err);
 
     // interrupts and scrambling: off
     cpu.irq_software_i(lo);       cpu.irq_timer_i(lo);
@@ -113,18 +85,51 @@ int sc_main(int argc, char** argv) {
     cpu.alert_major_bus_o(nc[4]); cpu.core_sleep_o(nc[5]);
     cpu.crash_dump_o(nc_crash);
 
-    FakeImem imem("IMEM");
-    imem.clk(clk);
-    imem.req(i_req);        
-    imem.addr(i_addr);
-    imem.gnt(i_gnt);        
-    imem.rvalid(i_rvalid);
-    imem.rdata(i_rdata);
+    Router router("Router");
+    EndOfTest end_of_test("EndOfTest");
+
+    ObiAdapter obi_i("ObiI", 'I');
+    obi_i.clk(clk);
+    obi_i.req(i_req);
+    obi_i.gnt(i_gnt);
+    obi_i.rvalid(i_rvalid);
+    obi_i.addr(i_addr);
+    obi_i.rdata(i_rdata);
+    obi_i.err(i_err);
+    obi_i.we(lo);
+    obi_i.be(be_full);
+    obi_i.wdata(zero);
+
+    ObiAdapter obi_d("ObiD", 'D', true); 
+    obi_d.clk(clk);
+    obi_d.req(d_req);
+    obi_d.gnt(d_gnt);
+    obi_d.rvalid(d_rvalid);
+    obi_d.addr(d_addr);
+    obi_d.rdata(d_rdata);
+    obi_d.err(d_err);
+    obi_d.we(d_we);
+    obi_d.be(d_be);
+    obi_d.wdata(d_wdata);
+
+    // link sockets from the caller to the target
+    obi_i.socket.bind(router.target_socket);
+    obi_d.socket.bind(router.target_socket);
+    // order of binding matters for the index in the routing table
+    router.initiator_socket.bind(sram.socket);
+    router.initiator_socket.bind(end_of_test.socket);
 
     rst_n.write(false); // hold reset for 95 ns
     sc_start(95, SC_NS);
     rst_n.write(true); // release it and run
-    sc_start(100, SC_NS);
-
+    sc_start(1, SC_MS);
+    if (end_of_test.triggered()) {
+        printf("EndOfTest triggered with exit code %d\n", end_of_test.get_exit_code());
+        return end_of_test.get_exit_code();
+    } else {
+        printf("Simulation stopped without EndOfTest trigger\n");
+        return 1;
+    }
+    
     return 0;
 }
