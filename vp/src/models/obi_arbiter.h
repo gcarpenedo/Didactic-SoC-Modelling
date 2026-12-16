@@ -63,6 +63,70 @@ SC_MODULE(ObiArbiter) {
     }
 
 private:
+    static Target decode_target(uint32_t addr) {
+        if ((addr & 0xFFFF0000U) == 0x01000000U) {
+            return Target::IMEM; 
+        }
+        if ((addr & 0xFFFF0000U) == 0x01010000U) {
+            return Target::DMEM; 
+        } 
+        return Target::OTHER; 
+    }
+
+    TargetState& state_for(Target target) {
+        switch (target) {
+            case Target::IMEM:
+                return imem_state_;
+            case Target::DMEM:
+                return dmem_state_;
+            case Target::OTHER:
+            default:
+                return other_state_;
+        }
+    }
+
+    const TargetState& state_for(Target target) const {
+        switch (target) {
+            case Target::IMEM:
+                return imem_state_;
+            case Target::DMEM:
+                return dmem_state_;
+            case Target::OTHER:
+            default:
+                return other_state_;
+        }
+    }
+
+    // common function "who wins?" for a given target
+    ArbitrationResult resolve_winner(Target target, 
+                                     bool i_wants_target, 
+                                     bool d_wants_target) const {
+        const TargetState& st = state_for(target);
+        ArbitrationResult res{};
+
+        if (st.reserved != Master::NONE) {
+            res.winner = st.reserved;
+            res.contention = st.reserved_contention;
+            return res;
+        }
+
+        if (i_wants_target && d_wants_target) {
+            res.winner = st.priority; 
+            res.contention = true;
+        } else if (i_wants_target) {
+            res.winner = Master::I;
+            res.contention = false; 
+        } else if (d_wants_target) {
+            res.winner = Master::D;
+            res.contention = false; 
+        } else {
+            res.winner = Master::NONE;
+            res.contention = false; 
+        } 
+
+        return res;
+    }
+
     void decide_gnt_method() {
         // implementation for deciding gnt
     }
