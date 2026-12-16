@@ -60,13 +60,13 @@ int sc_main(int argc, char** argv) {
     cpu.scan_rst_ni(hi);          cpu.ram_cfg_i(zero);
     cpu.debug_req_i(lo);
 
-    // instruction port: goes to the fake memory
+    // instruction port
     cpu.instr_req_o(i_req);       cpu.instr_addr_o(i_addr);
     cpu.instr_gnt_i(i_gnt);       cpu.instr_rvalid_i(i_rvalid);
     cpu.instr_rdata_i(i_rdata);   cpu.instr_rdata_intg_i(zero);
     cpu.instr_err_i(i_err);
 
-    // data port: nobody answers yet
+    // data port
     cpu.data_req_o(d_req);        cpu.data_addr_o(d_addr);
     cpu.data_we_o(d_we);          cpu.data_be_o(d_be);
     cpu.data_wdata_o(d_wdata);    cpu.data_wdata_intg_o(d_wintg);
@@ -88,7 +88,7 @@ int sc_main(int argc, char** argv) {
     Router router("Router");
     EndOfTest end_of_test("EndOfTest");
 
-    ObiAdapter obi_i("ObiI", 'I');
+    ObiAdapter obi_i("ObiI", 'I', true);
     obi_i.clk(clk);
     obi_i.req(i_req);
     obi_i.gnt(i_gnt);
@@ -130,6 +130,4 @@ int sc_main(int argc, char** argv) {
         printf("Simulation stopped without EndOfTest trigger\n");
         return 1;
     }
-    
-    return 0;
 }
