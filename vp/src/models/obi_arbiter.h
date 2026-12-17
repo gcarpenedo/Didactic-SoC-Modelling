@@ -2,11 +2,7 @@
 
 #include <systemc>
 #include <tlm>
-#include <tlm_utils/simple_initiator_socket.h>
-#include <deque>
-#include <array>
 #include <cstdint>
-#include <cstdio>
 
 SC_MODULE(ObiArbiter) {
     sc_core::sc_in<bool> clk{"clk"};
@@ -128,7 +124,42 @@ private:
     }
 
     void decide_gnt_method() {
-        // implementation for deciding gnt
+        bool gnt_i = false; 
+        bool gnt_d = false; 
+
+        const bool i_active = i_req.read();
+        const bool d_active = d_req.read();
+        
+        const Target i_target = i_active ? 
+                                decode_target(i_addr.read()) :
+                                Target::OTHER;
+        const Target d_target = d_active ?
+                                decode_target(d_addr.read()) : 
+                                Target::OTHER;
+        
+        const Target targets[3] = {Target::IMEM, Target::DMEM, Target::OTHER};
+        for (Target t : targets) {
+            const TargetState& st = state_for(t);
+
+            // only OTHER has null pause up to now
+            const bool is_blocked = (t != Target::OTHER) && st.busy;
+            if (is_blocked) continue; 
+
+            const bool i_wants = i_active && (i_target == t);
+            const bool d_wants = d_active && (d_target == t);
+
+            const ArbitrationResult arb = resolve_winner(t, i_wants, d_wants);
+
+            // assign gnt only if the winner is asking now
+            if (arb.winner == Master::I && i_wants) {
+                gnt_i = true;
+            } else if (arb.winner == Master::D && d_wants) {
+                gnt_d = true;
+            }
+
+            i_gnt.write(gnt_i);
+            d_gnt.write(gnt_d);
+        }
     }
 
     void update_state_method() {
