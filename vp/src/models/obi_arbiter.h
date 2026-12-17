@@ -163,6 +163,60 @@ private:
     }
 
     void update_state_method() {
-        // implementation for updating state
+        const bool i_active = i_req.read();
+        const bool d_active = d_req.read();
+        
+        const Target i_target = i_active ? 
+                                decode_target(i_addr.read()) :
+                                Target::OTHER;
+        const Target d_target = d_active ?
+                                decode_target(d_addr.read()) : 
+                                Target::OTHER;
+        
+        const Target targets[3] = {Target::IMEM, Target::DMEM, Target::OTHER};
+        for (Target t : targets) {
+            TargetState& st = state_for(t);
+
+            const bool i_wants = i_active && (i_target == t);
+            const bool d_wants = d_active && (d_target == t);
+
+            const ArbitrationResult arb = resolve_winner(t, i_wants, d_wants);
+
+            if (arb.winner == Master::NONE) {
+                // no winner: free memory
+                st.busy = false; 
+                st.reserved = Master::NONE; 
+                st.reserved_contention = false; 
+            } else if ((t != Target::OTHER) && st.busy) {
+                // busy case
+                st.reserved = arb.winner; 
+                st.reserved_contention = arb.contention; 
+                st.busy = false; 
+            } else {
+                // free case
+                const bool winner_present = 
+                    (arb.winner == Master::I && i_wants) ||
+                    (arb.winner == Master::D && d_wants);
+
+                if (winner_present) {
+                    // the winner's request is accepted now
+                    st.reserved = Master::NONE; 
+                    st.reserved_contention = false; 
+
+                    if (arb.contention) {
+                        st.priority = (arb.winner == Master::I) ? 
+                            Master::D : Master::I;
+                    }
+
+                    st.busy = (t != Target::OTHER);
+                } else {
+                    // reserved winner not present yet
+                    st.busy = false; 
+                }
+            }
+        }
+
+        // force gnt's combinatorial update even if req doesn't change
+        state_updated_event_.notify(sc_core::SC_ZERO_TIME);
     }
 };
