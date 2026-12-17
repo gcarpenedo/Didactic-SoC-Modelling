@@ -3,6 +3,8 @@
 #   make -C vp          build (only what changed)
 #   make -C vp run      build, then run; output files go to build/vp/
 #   make -C vp clean    delete build/vp/
+#   make -C vp ref TEST=<name>     run sw/<name> on Questa, save it in vp/ref/<name>/
+#   make -C vp check [TEST=<name>] run the VP on one or all references and compare
 #
 # Every .cpp under vp/src/ is compiled; headers are included relative to vp/src/.
 
@@ -31,7 +33,10 @@ VERILATOR_FLAGS := --sc --exe --build -j 0 -Wno-fatal \
 # Arguments for the VP executable, e.g. make -C vp run RUN_ARGS="..."
 RUN_ARGS ?=
 
-.PHONY: all build run clean
+PYTHON  ?= python
+COMPARE := $(ROOT)/scripts/vp/compare.py
+
+.PHONY: all build run clean ref check
 
 all: build
 
@@ -40,9 +45,20 @@ build: $(EXE)
 $(EXE): $(SRCS) $(HDRS) $(FLIST) $(VP_DIR)/Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(VERILATOR) $(VERILATOR_FLAGS) -F $(FLIST) $(SRCS)
+	@touch $@
 
 run: $(EXE)
 	cd $(BUILD_DIR) && $(EXE) $(RUN_ARGS)
+
+# The old trace is deleted first, so a failed run cannot be saved by mistake
+ref:
+	$(if $(TEST),,$(error usage: make -C vp ref TEST=<name>))
+	rm -f $(ROOT)/sim/trace_core_00000000.log
+	printf 'run -all\nquit -f\n' | $(MAKE) -C $(ROOT) test_all TEST=$(TEST)
+	$(PYTHON) $(COMPARE) save $(TEST)
+
+check: $(EXE)
+	$(PYTHON) $(COMPARE) check $(TEST)
 
 clean:
 	rm -rf $(BUILD_DIR)
