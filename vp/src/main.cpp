@@ -90,7 +90,7 @@ int sc_main(int argc, char** argv) {
 
     Router router("Router");
     EndOfTest end_of_test("EndOfTest");
-    CtrlRegs ctrl_regs("CrlRegs");
+    CtrlRegs ctrl_regs("CtrlRegs");
     Uart uart("Uart");
 
     ObiAdapter obi_i("ObiI", 'I');
@@ -106,8 +106,8 @@ int sc_main(int argc, char** argv) {
     obi_i.be(be_full);
     obi_i.wdata(zero);
 
-    // ObiAdapter obi_d("ObiD", 'D'); 
-    ObiAdapter obi_d("ObiD", 'D', true); 
+    ObiAdapter obi_d("ObiD", 'D'); 
+    // ObiAdapter obi_d("ObiD", 'D', true); 
     obi_d.clk(clk);
     obi_d.req(d_req);
     obi_d.gnt(d_gnt);
@@ -134,6 +134,8 @@ int sc_main(int argc, char** argv) {
     // order of binding matters for the index in the routing table
     router.initiator_socket.bind(sram.socket);
     router.initiator_socket.bind(end_of_test.socket);
+    router.initiator_socket.bind(ctrl_regs.socket);
+    router.initiator_socket.bind(uart.socket);
 
     rst_n.write(false); // hold reset for 95 ns
     sc_start(95, SC_NS);

@@ -41,6 +41,7 @@ SC_MODULE(Uart) {
 private:
     static constexpr uint8_t LCR_DLAB  = 0x80; // registers 0 and 1 are the divisor
     static constexpr uint8_t LSR_READY = 0x60; // transmitter empty
+    static constexpr uint8_t IIR_NONE  = 0x01; // no interrupt pending
 
     uint8_t ier_ = 0;
     uint8_t lcr_ = 0;
@@ -53,15 +54,42 @@ private:
     std::ofstream log_{"uart.log", std::ios::binary};
 
     void write_reg(uint64_t index, uint8_t value) {
-        // TODO 5: switch on index; check DLAB for registers 0 and 1
+        const bool dlab = (lcr_ & LCR_DLAB) != 0;
+
+        switch (index) {
+            case 0: // divisor low byte, or character to send
+                if (dlab) dll_ = value;
+                else transmit(value);
+                break;
+            case 1: // divisor high byte, or interrupt enable (4 bits in the RTL)
+                if (dlab) dlm_ = value;
+                else ier_ = value & 0x0F;
+                break;
+            case 3: lcr_ = value; break;
+            case 4: mcr_ = value; break;
+            case 7: scr_ = value; break;
+            default: break; // 2: FIFO commands, not modelled; 5, 6: read only
+        }
     }
 
     uint8_t read_reg(uint64_t index) const {
-        // TODO 6: switch on index; check DLAB for registers 0 and 1
-        return 0;
+        const bool dlab = (lcr_ & LCR_DLAB) != 0;
+
+        switch (index) {
+            case 0: return dlab ? dll_ : 0; // nothing is ever received
+            case 1: return dlab ? dlm_ : ier_;
+            case 2: return IIR_NONE;
+            case 3: return lcr_;
+            case 4: return mcr_;
+            case 5: return LSR_READY;
+            case 7: return scr_;
+            default: return 0; // 6: modem status
+        }
     }
 
     void transmit(uint8_t character) {
-        // TODO 7: print on screen and write to log_
+        std::putchar(character);
+        std::fflush(stdout);
+        log_.put(static_cast<char>(character));
     }
 };

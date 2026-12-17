@@ -15,7 +15,7 @@ SC_MODULE(Router) {
     tlm_utils::multi_passthrough_target_socket<Router> target_socket{"RouterTarget"};
 
     // targets: the binding order in main gives the index used in routes, so
-    // bind the SRAM first (0), then EndOfTest (1)
+    // bind SRAM (0), EndOfTest (1), CtrlRegs (2), Uart (3) in this order
     tlm_utils::multi_passthrough_initiator_socket<Router> initiator_socket{"RouterInitiator"};
 
     struct RouteEntry {

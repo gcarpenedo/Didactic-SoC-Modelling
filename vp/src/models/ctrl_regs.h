@@ -5,7 +5,7 @@
 #include <tlm_utils/simple_target_socket.h>
 #include <array>
 #include <cstdint>
-#include <cstring> 
+#include <cstdio>
 #include <cstring>
 
 // controller registers at 0x01040000 (src/rtl/SS_Ctrl_reg_array.sv)
@@ -38,11 +38,13 @@ SC_MODULE(CtrlRegs) {
 
         // register does not exist: warning, reads return 0
         if (!exists(idx)) {
-            std::printf("[Ctrl Regs] Warning: offset=0x%08x does not exist\n", addr);
+            std::printf("[Ctrl Regs] Warning: offset=0x%llx does not exist\n",
+                        static_cast<unsigned long long>(addr));
             if (cmd == tlm::TLM_READ_COMMAND) {
                 std::memset(data, 0, len);
             }
             trans.set_response_status(tlm::TLM_OK_RESPONSE);
+            delay += sc_core::sc_time(10, sc_core::SC_NS);
             return; 
         }
 
@@ -50,9 +52,7 @@ SC_MODULE(CtrlRegs) {
         if (cmd == tlm::TLM_READ_COMMAND) {
             std::memcpy(data, &regs_[idx], len);
         } else if (cmd == tlm::TLM_WRITE_COMMAND) {
-            for (unsigned int i = 0; i < len; i++) {
-                regs_[idx + i] = data[i];
-            }
+            std::memcpy(&regs_[idx], data, len);
         }
         
         trans.set_response_status(tlm::TLM_OK_RESPONSE);
@@ -65,11 +65,11 @@ private:
     std::array<uint32_t, NUM_REGS> regs_{};
 
     static bool exists(uint64_t index) {
-        // 0x00-0x94, 0x100, 0x104, 0x180, 0x184
-        return (index <= 0x94ULL || 
-                index == 0x100ULL ||
-                index == 0x104ULL ||
-                index == 0x180ULL ||
-                index == 0x184ULL);
+        // offsets: 0x00-0x94, 0x100, 0x104, 0x180, 0x184
+        return (index <= 0x94 / 4 || 
+                index == 0x100 / 4 ||
+                index == 0x104 / 4 ||
+                index == 0x180 / 4 ||
+                index == 0x184 / 4);
     }
 };
