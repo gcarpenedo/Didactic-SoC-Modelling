@@ -156,10 +156,10 @@ private:
             } else if (arb.winner == Master::D && d_wants) {
                 gnt_d = true;
             }
-
-            i_gnt.write(gnt_i);
-            d_gnt.write(gnt_d);
         }
+
+        i_gnt.write(gnt_i);
+        d_gnt.write(gnt_d);
     }
 
     void update_state_method() {
@@ -203,9 +203,13 @@ private:
                     st.reserved = Master::NONE; 
                     st.reserved_contention = false; 
 
+                    // round robin (rr_arb_tree.sv): after a contention the turn
+                    // goes to the other master, otherwise to the winner itself
                     if (arb.contention) {
                         st.priority = (arb.winner == Master::I) ? 
                             Master::D : Master::I;
+                    } else {
+                        st.priority = arb.winner;
                     }
 
                     st.busy = (t != Target::OTHER);
