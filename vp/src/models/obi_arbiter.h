@@ -17,6 +17,8 @@ SC_MODULE(ObiArbiter) {
     enum class Target {
         IMEM, 
         DMEM, 
+        CTRL, 
+        PERIPH,
         OTHER
     };
 
@@ -40,12 +42,17 @@ SC_MODULE(ObiArbiter) {
 
     TargetState imem_state_;
     TargetState dmem_state_;
+    TargetState ctrl_state_;
+    TargetState periph_state_;
     TargetState other_state_;
 
     // when the state changes, gnt must be updated even if req does not change
     sc_core::sc_event state_updated_event_{"state_updated_event"};
 
     SC_CTOR(ObiArbiter) {
+        // PERIPH goes through an APB bridge (1 cycle latency)
+        periph_state_.busy = true;
+
         // decide gnt 
         SC_METHOD(decide_gnt_method);
         sensitive << i_req << i_addr 
@@ -66,6 +73,12 @@ private:
         if ((addr & 0xFFFF0000U) == 0x01010000U) {
             return Target::DMEM; 
         } 
+        if ((addr & 0xFFFF0000U) == 0x01040000U) {
+            return Target::CTRL; 
+        } 
+        if ((addr & 0xFFFF0000U) == 0x01030000U) {
+            return Target::PERIPH; 
+        } 
         return Target::OTHER; 
     }
 
@@ -75,6 +88,10 @@ private:
                 return imem_state_;
             case Target::DMEM:
                 return dmem_state_;
+            case Target::CTRL:
+                return ctrl_state_;
+            case Target::PERIPH:
+                return periph_state_;
             case Target::OTHER:
             default:
                 return other_state_;
@@ -87,6 +104,10 @@ private:
                 return imem_state_;
             case Target::DMEM:
                 return dmem_state_;
+            case Target::CTRL:
+                return ctrl_state_;
+            case Target::PERIPH:
+                return periph_state_;
             case Target::OTHER:
             default:
                 return other_state_;
@@ -137,7 +158,8 @@ private:
                                 decode_target(d_addr.read()) : 
                                 Target::OTHER;
         
-        const Target targets[3] = {Target::IMEM, Target::DMEM, Target::OTHER};
+        const Target targets[5] = {Target::IMEM, Target::DMEM, 
+            Target::CTRL, Target::PERIPH, Target::OTHER};
         for (Target t : targets) {
             const TargetState& st = state_for(t);
 
@@ -173,7 +195,8 @@ private:
                                 decode_target(d_addr.read()) : 
                                 Target::OTHER;
         
-        const Target targets[3] = {Target::IMEM, Target::DMEM, Target::OTHER};
+        const Target targets[5] = {Target::IMEM, Target::DMEM, 
+            Target::CTRL, Target::PERIPH, Target::OTHER};
         for (Target t : targets) {
             TargetState& st = state_for(t);
 
@@ -184,7 +207,9 @@ private:
 
             if (arb.winner == Master::NONE) {
                 // no winner: free memory
-                st.busy = false; 
+                if (t == Target::PERIPH) st.busy = true; 
+                else st.busy = false; 
+
                 st.reserved = Master::NONE; 
                 st.reserved_contention = false; 
             } else if ((t != Target::OTHER) && st.busy) {

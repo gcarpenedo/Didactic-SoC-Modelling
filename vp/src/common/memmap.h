@@ -11,4 +11,12 @@ namespace memmap {
     // EndOfTest: 0x01020380 (32-bit word = 4 bytes)
     inline constexpr uint64_t EOT_BASE  = 0x01020380ULL;
     inline constexpr uint64_t EOT_SIZE  = 4ULL;
+
+    // controller at 0x01040000 (64 KiB)
+    inline constexpr uint64_t CTRL_BASE = 0x01040000; 
+    inline constexpr uint64_t CTRL_SIZE = 64ULL * 1024ULL; 
+
+    // UART at 0x01030100 (0x100 bytes)
+    inline constexpr uint64_t UART_BASE = 0x01030100; 
+    inline constexpr uint64_t UART_SIZE = 256ULL; 
 }

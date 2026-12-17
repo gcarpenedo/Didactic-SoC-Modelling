@@ -24,10 +24,12 @@ SC_MODULE(Router) {
         int out_idx;
     };
 
-    static constexpr size_t NUM_ROUTES = 2;
+    static constexpr size_t NUM_ROUTES = 4;
     std::array<RouteEntry, NUM_ROUTES> routes{{
         {memmap::SRAM_BASE, memmap::SRAM_SIZE, 0},
-        {memmap::EOT_BASE, memmap::EOT_SIZE, 1}
+        {memmap::EOT_BASE, memmap::EOT_SIZE, 1}, 
+        {memmap::CTRL_BASE, memmap::CTRL_SIZE, 2}, 
+        {memmap::UART_BASE, memmap::UART_SIZE, 3}
     }};
 
     SC_CTOR(Router) {

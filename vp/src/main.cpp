@@ -8,6 +8,8 @@
 #include "models/router.h"
 #include "models/end_of_test.h"
 #include "models/obi_arbiter.h"
+#include "models/ctrl_regs.h"
+#include "models/uart.h"
 
 // files and CPU
 int sc_main(int argc, char** argv) {
@@ -88,8 +90,11 @@ int sc_main(int argc, char** argv) {
 
     Router router("Router");
     EndOfTest end_of_test("EndOfTest");
+    CtrlRegs ctrl_regs("CrlRegs");
+    Uart uart("Uart");
 
-    ObiAdapter obi_i("ObiI", 'I', true);
+    ObiAdapter obi_i("ObiI", 'I');
+    // ObiAdapter obi_i("ObiI", 'I', true);
     obi_i.clk(clk);
     obi_i.req(i_req);
     obi_i.gnt(i_gnt);
@@ -101,6 +106,7 @@ int sc_main(int argc, char** argv) {
     obi_i.be(be_full);
     obi_i.wdata(zero);
 
+    // ObiAdapter obi_d("ObiD", 'D'); 
     ObiAdapter obi_d("ObiD", 'D', true); 
     obi_d.clk(clk);
     obi_d.req(d_req);
@@ -132,7 +138,7 @@ int sc_main(int argc, char** argv) {
     rst_n.write(false); // hold reset for 95 ns
     sc_start(95, SC_NS);
     rst_n.write(true); // release it and run
-    sc_start(1, SC_MS);
+    sc_start(20, SC_MS);
     if (end_of_test.triggered()) {
         printf("EndOfTest triggered with exit code %d\n", end_of_test.get_exit_code());
         return end_of_test.get_exit_code();
