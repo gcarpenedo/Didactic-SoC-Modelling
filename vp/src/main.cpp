@@ -137,6 +137,9 @@ int sc_main(int argc, char** argv) {
     router.initiator_socket.bind(ctrl_regs.socket);
     router.initiator_socket.bind(uart.socket);
 
+    rst_n.write(true); 
+    sc_start(1, SC_NS); // reset needs a falling edge for Ibex's async reset
+    
     rst_n.write(false); // hold reset for 95 ns
     sc_start(95, SC_NS);
     rst_n.write(true); // release it and run
