@@ -49,3 +49,8 @@
 - Keep `mcycle` and `minstret` in the model with `MHPMCounterNum=0`; that value disables optional HPM counters only.
 - Base memory starts at zero in this simulation, while firmware does not clear `.bss`; model both facts separately.
 - Confirmed DTU base write and successful JTAG status are recorded in `sim/vcd/dtu_base_test.vcd` and `recon.md`.
+
+## Changes to `sw/Makefile` (`hex_test`)
+
+- **MSYS2 UCRT64:** `tr -d '\r\n'` instead of `tr -d '\n'`. The MSYS2 `xxd` ends its lines with `\r\n`; the leftover `\r` split instruction words and the program crashed.
+- **All platforms:** `truncate -s %4 $(BUILD_DIR)/tmp.bin` after `objcopy`. It pads the binary to a whole number of 4-byte words. Without it, the byte swap skips a last partial word and the last bytes of the program are lost (seen as `alu_dep_64` printing `alu_dep_`). References saved before this fix, such as `vp/ref/hello/program.hex`, still end with a partial word.
