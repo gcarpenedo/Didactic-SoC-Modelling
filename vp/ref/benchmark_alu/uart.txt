@@ -1,5 +1,5 @@
-overhead 00000001
-alu_indep_16 00000021
-alu_indep_64 00000081
-alu_dep_16 00000021
-alu_dep_64 00000081
+overhead 1
+alu_indep_16 33
+alu_indep_64 129
+alu_dep_16 33
+alu_dep_64 129
