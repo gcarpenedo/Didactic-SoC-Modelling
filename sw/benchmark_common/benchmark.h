@@ -1,8 +1,7 @@
 /*
- * Name: bench
+ * Name: benchmark
  * Description:
- *    - measurement harness for the VP benchmarks: reads the cycle and
- *      instruction counters, measures a region of code, prints results
+ *    - measurement harness for the VP benchmarks: reads the cycle, measures a region of code, prints results
  * Notes:
  *    - call bench_init() first; print results only after the measured regions
  *      (uart_print waits in a loop and would distort the cycle counts)
@@ -26,20 +25,7 @@ static inline uint32_t read_mcycle(void) {
   return value;
 }
 
-/* retired-instruction counter (CSR minstret) */
-static inline uint32_t read_minstret(void) {
-  uint32_t value;
-  asm volatile(".option push\n"
-               ".option arch, +zicsr\n"
-               "csrr %0, minstret\n"
-               ".option pop\n"
-               : "=r"(value)
-               :
-               : "memory");
-  return value;
-}
-
-/* repete instructions */
+/* repeate instructions */
 #define REPEAT_4(s) s s s s
 #define REPEAT_16(s) REPEAT_4(s) REPEAT_4(s) REPEAT_4(s) REPEAT_4(s)
 #define REPEAT_64(s) REPEAT_16(s) REPEAT_16(s) REPEAT_16(s) REPEAT_16(s)
