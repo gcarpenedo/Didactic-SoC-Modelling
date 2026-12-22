@@ -15,7 +15,7 @@ SC_MODULE(Router) {
     tlm_utils::multi_passthrough_target_socket<Router> target_socket{"RouterTarget"};
 
     // targets: the binding order in main gives the index used in routes, so
-    // bind SRAM (0), EndOfTest (1), CtrlRegs (2), Uart (3) in this order
+    // bind SRAM (0), EndOfTest (1), CtrlRegs (2), Uart (3), GPIO (4) in this order
     tlm_utils::multi_passthrough_initiator_socket<Router> initiator_socket{"RouterInitiator"};
 
     struct RouteEntry {
@@ -24,12 +24,13 @@ SC_MODULE(Router) {
         int out_idx;
     };
 
-    static constexpr size_t NUM_ROUTES = 4;
+    static constexpr size_t NUM_ROUTES = 5;
     std::array<RouteEntry, NUM_ROUTES> routes{{
         {memmap::SRAM_BASE, memmap::SRAM_SIZE, 0},
         {memmap::EOT_BASE, memmap::EOT_SIZE, 1}, 
         {memmap::CTRL_BASE, memmap::CTRL_SIZE, 2}, 
-        {memmap::UART_BASE, memmap::UART_SIZE, 3}
+        {memmap::UART_BASE, memmap::UART_SIZE, 3}, 
+        {memmap::GPIO_BASE, memmap::GPIO_SIZE, 4}
     }};
 
     SC_CTOR(Router) {

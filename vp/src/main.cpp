@@ -10,6 +10,7 @@
 #include "models/obi_arbiter.h"
 #include "models/ctrl_regs.h"
 #include "models/uart.h"
+#include "models/gpio.h"
 
 // files and CPU
 int sc_main(int argc, char** argv) {
@@ -92,6 +93,7 @@ int sc_main(int argc, char** argv) {
     EndOfTest end_of_test("EndOfTest");
     CtrlRegs ctrl_regs("CtrlRegs");
     Uart uart("Uart");
+    Gpio gpio("Gpio");
 
     ObiAdapter obi_i("ObiI", 'I');
     // ObiAdapter obi_i("ObiI", 'I', true);
@@ -136,6 +138,7 @@ int sc_main(int argc, char** argv) {
     router.initiator_socket.bind(end_of_test.socket);
     router.initiator_socket.bind(ctrl_regs.socket);
     router.initiator_socket.bind(uart.socket);
+    router.initiator_socket.bind(gpio.socket);
 
     rst_n.write(false); // hold reset for 95 ns
     sc_start(95, SC_NS);

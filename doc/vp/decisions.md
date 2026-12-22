@@ -23,6 +23,7 @@
 
   `check` compares the exit code, the UART bytes, the executed instructions and the cycles of each one. Run `ref` again when the program changes. The Questa licence allows one simulation at a time: close the GUI before `ref`.
 - UART model: register accesses take the RTL number of cycles, but a character is sent in zero time (RTL: 4320 cycles at divisor 27) and LSR always reads "empty". Programs that poll LSR, or that write without waiting, do not match the RTL yet.
+- GPIO model (`sw/vp_gpio`): the instance used is in `src/generated/SysCtrl_SS_0.v` (`PAD_NUM = 16`, `NBIT_PADCFG = 0`, so PADCFG keeps 2 bits per pin); `SysCtrl_peripherals_0.v` is not instantiated. The pins read the testbench pulls (`0xAAAA`), sampled when GPIOEN is written, with rising-edge interrupts in INTSTATUS. Not modelled: the 3-cycle input synchronizer, pins that change, pad direction and PMOD owner set in the controller (the VP assumes inputs owned by the system), the interrupt line to Ibex.
 - `vp/verilate/ibex.flist` sets `-O2` for every file (`-CFLAGS` plus Verilator's `OPT_FAST` and `OPT_GLOBAL`): with this GCC, C++20 code that uses `std::string` fails to link at `-Os`, Verilator's default. Do not work around it with `-std=gnu++17`, because the MSYS2 SystemC library is built as C++20.
 - Branch: `main`.
 - Ibex: `8a3d46f095db817fafdad9de4d157ccb83a267fb` (`Bender.yml`). Wrapper: `RV32MFast`, `RV32BNone`, `RV32E=0`, FF regfile, no writeback stage/I-cache/PMP, `SecureIbex=0`, `MHPMCounterNum=0`; debug base `0x01020000`, boot `0x01040100`, fetch enable reset `0x5`.
