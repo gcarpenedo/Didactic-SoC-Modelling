@@ -12,6 +12,7 @@
 #include "models/uart.h"
 #include "models/gpio.h"
 #include "models/spi.h"
+#include "models/student.h"
 
 // files and CPU
 int sc_main(int argc, char** argv) {
@@ -97,6 +98,9 @@ int sc_main(int argc, char** argv) {
     Gpio gpio("Gpio");
     Spi spi("Spi");
 
+    StudentArea student("Student");
+    student.ctrl = &ctrl_regs;
+
     ObiAdapter obi_i("ObiI", 'I');
     // ObiAdapter obi_i("ObiI", 'I', true);
     obi_i.clk(clk);
@@ -142,6 +146,7 @@ int sc_main(int argc, char** argv) {
     router.initiator_socket.bind(uart.socket);
     router.initiator_socket.bind(gpio.socket);
     router.initiator_socket.bind(spi.socket);
+    router.initiator_socket.bind(student.socket);
 
     rst_n.write(false); // hold reset for 95 ns
     sc_start(95, SC_NS);

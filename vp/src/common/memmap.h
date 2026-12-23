@@ -27,4 +27,7 @@ namespace memmap {
     // SPI at 0x01030200 (0x100 bytes)
     inline constexpr uint64_t SPI_BASE = 0x01030200ULL;
     inline constexpr uint64_t SPI_SIZE = 256ULL;
+
+    inline constexpr uint64_t STUDENT_BASE = 0x01050000ULL;
+    inline constexpr uint64_t STUDENT_SIZE = 64ULL * 1024ULL;
 }
