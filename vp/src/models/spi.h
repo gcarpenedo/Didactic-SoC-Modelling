@@ -142,8 +142,9 @@ private:
         uint32_t data_bits = (len_ >> 16) & 0xFFFF; 
         size_t words = (data_bits + 31u) / 32u; 
 
-        if (write) {
-            size_t to_pop = std::min(words, tx_fifo_.size()); 
+        if (write && words > 0) {
+            // the RTL TX takes one extra word at the last bit (prefetch) and drops it
+            size_t to_pop = std::min(words + 1, tx_fifo_.size());
             for (size_t i = 0; i < to_pop; ++i) {
                 tx_fifo_.pop_front(); 
             }
