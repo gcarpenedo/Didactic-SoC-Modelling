@@ -11,6 +11,7 @@
 #include "models/ctrl_regs.h"
 #include "models/uart.h"
 #include "models/gpio.h"
+#include "models/spi.h"
 
 // files and CPU
 int sc_main(int argc, char** argv) {
@@ -94,6 +95,7 @@ int sc_main(int argc, char** argv) {
     CtrlRegs ctrl_regs("CtrlRegs");
     Uart uart("Uart");
     Gpio gpio("Gpio");
+    Spi spi("Spi");
 
     ObiAdapter obi_i("ObiI", 'I');
     // ObiAdapter obi_i("ObiI", 'I', true);
@@ -139,6 +141,7 @@ int sc_main(int argc, char** argv) {
     router.initiator_socket.bind(ctrl_regs.socket);
     router.initiator_socket.bind(uart.socket);
     router.initiator_socket.bind(gpio.socket);
+    router.initiator_socket.bind(spi.socket);
 
     rst_n.write(false); // hold reset for 95 ns
     sc_start(95, SC_NS);

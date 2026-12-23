@@ -23,4 +23,8 @@ namespace memmap {
     // UART at 0x01030100 (0x100 bytes)
     inline constexpr uint64_t UART_BASE = 0x01030100; 
     inline constexpr uint64_t UART_SIZE = 256ULL; 
+
+    // SPI at 0x01030200 (0x100 bytes)
+    inline constexpr uint64_t SPI_BASE = 0x01030200ULL;
+    inline constexpr uint64_t SPI_SIZE = 256ULL;
 }
