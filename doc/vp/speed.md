@@ -77,3 +77,29 @@ It is about 900 times faster when the trace is not needed.
 The VP's rate here is a little lower than in the microbenchmarks.
 The main loop of `vp_benchmark` loads and stores a data word in every iteration, and each of these accesses is a TLM transaction through the arbiter and the SRAM model,
 which costs more to simulate than an instruction that stays inside Ibex.
+
+## Build options
+
+To see whether the VP could be made faster without changing its code, the speed build was compiled in three ways
+and measured with the same two-length method as above, all in one session:
+the default `-O2`, `-O3`, and `-O3` with Verilator's `--x-initial fast`
+(uninitialized signals start at zero instead of a random value).
+Every build printed the same checksums and cycle counts as Questa.
+
+| Build                      | Rate, tracer on | Rate, tracer off |
+|----------------------------|-----------------|------------------|
+| `-O2` (default)            | 335 k cycles/s  | 497 k cycles/s   |
+| `-O3`                      | 232 k cycles/s  | 557 k cycles/s   |
+| `-O3`, `--x-initial fast`  | 346 k cycles/s  | 499 k cycles/s   |
+
+None of the options gives a clear gain.
+The `-O3` build is the slowest with the tracer on and the fastest with it off,
+which shows that the differences come from measurement noise rather than from the options.
+This is expected: Verilator already generates optimized C++,
+and `--x-initial` only affects the values signals have at the start of the simulation, not the work done in each cycle.
+The VP is therefore kept at `-O2`.
+
+The `-O2` rates here are 10 to 25 % higher than in the previous section, for the same program and the same build options.
+The measurements were made on a laptop on different days,
+and its speed varies with temperature and power settings,
+so the rates in this document should be read as accurate to about 25 %.
