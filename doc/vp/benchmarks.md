@@ -16,13 +16,13 @@ Each benchmark targets a part of the VP that is modelled by hand: the SRAM, the 
 ## Implementation details
 
 ### .option push / pop
-Allow us to apply a given option in the measured sections of the benchmark.
+Allows us to apply a given option in the measured sections of the benchmark.
 
 ### .option norvc
 Turns off instruction shortening. As Ibex fetches 4 bytes at a time from SRAM we make sure we always know we are using 4 bytes instructions and not a mix of 2 bytes and 4 bytes.
 
 ### .option arch, +zicsr
-lets the assembler accept `csrr`, the instruction that reads a CSR such as `mcycle`.
+Lets the assembler accept `csrr`, the instruction that reads a CSR such as `mcycle`.
 
 ### .balign 4
 Starts each measured block at a 4-byte boundary, so every 4-byte instruction fits in one fetch word. Without it, a taken branch to a misaligned instruction costs 2 extra cycles.
