@@ -89,6 +89,7 @@ Every build printed the same checksums and cycle counts as Questa.
 | Build                      | Rate, tracer on | Rate, tracer off |
 |----------------------------|-----------------|------------------|
 | `-O2` (default)            | 335 k cycles/s  | 497 k cycles/s   |
+| `-O2`, `--threads 2`       | 300 k cycles/s  | 486 k cycles/s   |
 | `-O3`                      | 232 k cycles/s  | 557 k cycles/s   |
 | `-O3`, `--x-initial fast`  | 346 k cycles/s  | 499 k cycles/s   |
 
@@ -98,6 +99,11 @@ which shows that the differences come from measurement noise rather than from th
 This is expected: Verilator already generates optimized C++,
 and `--x-initial` only affects the values signals have at the start of the simulation, not the work done in each cycle.
 The VP is therefore kept at `-O2`.
+
+Verilator's `--threads 2` was measured in a separate session against a fresh `-O2` build (307 k and 495 k cycles/s).
+It simulates cycles at the same rate, within 2 %, and adds a fixed cost of about 0.1 s per run, probably to start the extra thread.
+Multithreading splits the evaluation of the design at each clock edge between cores,
+but Ibex is too small for this to pay off, and SystemC and the TLM models run on a single thread anyway.
 
 The `-O2` rates here are 10 to 25 % higher than in the previous section, for the same program and the same build options.
 The measurements were made on a laptop on different days,
