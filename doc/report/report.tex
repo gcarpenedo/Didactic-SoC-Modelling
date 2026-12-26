@@ -1,0 +1,387 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../vp/figures/}}
+\setlist{itemsep=1pt,topsep=3pt}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{\textbf{A Calibrated SystemC/TLM Virtual Prototype\\of the Didactic SoC with a Verilated Ibex Core}}
+\author{Frédéric Kah (s262240) \and Giovanni Carpenedo (s262170)}
+\date{Group 5 \\ Technical University of Denmark \\ 8 January 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+We built a virtual prototype (VP) of the Didactic SoC in which the Ibex CPU is the real RTL, compiled to C++ with Verilator, while the memories, the interconnect and the peripherals are hand-written SystemC/TLM-2.0 models.
+We calibrated the few timing parameters of these models against waveforms of the Questa RTL simulation.
+All 17 programs we compared, including unmodified firmware of the SoC and timing microbenchmarks that we wrote after the calibration, produce the same UART output and exit code as the RTL, and every instruction retires in the same clock cycle.
+The VP simulates about 329\,000 cycles per second while writing the instruction trace, which is about 650 times faster than Questa, and about 514\,000 cycles per second without the trace.
+The code and the instructions to reproduce all results are in our public repository~\cite{repo}.
+\end{abstract}
+
+\section{Introduction}
+
+The Didactic SoC~\cite{didactic} is an educational system-on-chip of the Edu4Chip project, built around the Ibex RISC-V core~\cite{ibex}.
+Its reference simulation runs the RTL in Questa, which is exact but slow: on our laptop Questa simulates about 510 clock cycles per second, so a test program of half a million cycles takes about an hour.
+Such run times make it hard to develop software for the SoC or to try many programs.
+
+A virtual prototype replaces the RTL with a faster model.
+Fully abstract models are fast but lose the timing, and full RTL models keep the timing but are slow.
+We chose a middle path: the CPU, whose timing is the hardest to model, stays as the real RTL, compiled with Verilator~\cite{verilator}, while the rest of the SoC is written as loosely timed SystemC/TLM-2.0 models~\cite{ieee1666}.
+The question is then how close the timing of such a VP can come to the RTL, and how fast it is.
+
+In our project proposal we set three objectives:
+\begin{enumerate}
+  \item Run unmodified firmware of the SoC (for example \code{blink} or \code{hello}) on the VP, with UART output identical to the RTL.
+  \item Tune the memory and peripheral delays so that the cycle counts of the VP match the RTL, and check the error on programs not used for the tuning.
+  \item Quantify the speed-up of the VP over Questa, compare it with the 100\,000--200\,000 simulated cycles per second we expected, and measure how Verilator options (\code{-O3}, \code{--threads}, tracing) and the detail of the TLM models affect it.
+\end{enumerate}
+The deliverables were a Git repository with the VP and the benchmark programs, and a README that documents how to reproduce all results.
+
+Section~\ref{sec:background} introduces the SoC and the tools, Section~\ref{sec:design} describes our design, and Section~\ref{sec:results} gives the accuracy and speed results.
+Section~\ref{sec:limitations} discusses the limitations and the challenges, Section~\ref{sec:conclusion} reviews each objective, and Section~\ref{sec:contributions} states who did what.
+
+\section{Background}
+\label{sec:background}
+
+\paragraph{The Didactic SoC.}
+The SoC contains an Ibex core (RV32IMC, fast multiplier, no cache and no PMP), two 64\,KiB SRAMs for instructions (IMEM) and data (DMEM), controller registers, a JTAG debug module, and the peripherals UART, GPIO and SPI.
+An OBI crossbar~\cite{obi} connects Ibex's instruction and data ports to these targets; the peripherals sit behind OBI-to-APB bridges~\cite{apb}.
+A second interconnect leads to five windows for student subsystems, of which only the DTU subsystem and an analog block are present in simulation.
+The testbench holds the reset for 3\,ms, loads the program into IMEM over JTAG, and starts the core.
+When \code{main} returns, the startup code \code{crt0.S} writes a status word that ends the test.
+
+\paragraph{SystemC and TLM-2.0.}
+SystemC is a C++ library for event-driven simulation of hardware, standardised as IEEE~1666~\cite{ieee1666}.
+Its TLM-2.0 part models communication as function calls: an initiator calls \code{b\_transport} on a target with a transaction and a delay, and the target performs the access and adds its latency to the delay.
+In this loosely timed style a bus access costs one function call instead of many clock edges.
+
+\paragraph{Verilator.}
+Verilator~\cite{verilator} translates SystemVerilog into a cycle-based C++ model.
+With the option \code{--sc} it wraps the model in a SystemC module, so the Verilated Ibex can be clocked and connected inside a SystemC simulation.
+
+\section{Design and implementation}
+\label{sec:design}
+
+\subsection{Architecture}
+
+Figure~\ref{fig:arch} shows the structure of the VP, which the top level \code{main.cpp} connects.
+We use SystemC 3.0.3 and Verilator 5.054 under MSYS2 on Windows.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\small, >={Stealth[length=2mm]},
+  blk/.style={draw, rounded corners=2pt, align=center, minimum height=8mm, inner sep=3pt, fill=#1},
+  blk/.default=white,
+  mdl/.style={draw, rounded corners=2pt, align=left, minimum width=34mm, minimum height=5.6mm, inner sep=2pt, font=\footnotesize, fill=blue!6},
+]
+  \node[blk=orange!12, minimum height=26mm, minimum width=20mm] (ibex) {Ibex\\(Verilated\\RTL)};
+  \node[blk, right=17mm of ibex.north east, anchor=north west, yshift=-1mm] (ai) {ObiAdapter I};
+  \node[blk, right=17mm of ibex.south east, anchor=south west, yshift=1mm] (ad) {ObiAdapter D};
+  \node[blk, below=10mm of ibex] (arb) {ObiArbiter};
+  \node[blk, minimum height=26mm, right=14mm of $(ai.east)!0.5!(ad.east)$] (router) {Router};
+
+  \draw[->] (ai.west -| ibex.east) ++(0,0) -- node[above, font=\footnotesize]{instr.\ OBI} (ai.west);
+  \draw[->] (ad.west -| ibex.east) -- node[above, font=\footnotesize]{data OBI} (ad.west);
+  \draw[->] (ai.east) -- node[above, font=\footnotesize]{TLM} (ai.east -| router.west);
+  \draw[->] (ad.east) -- node[above, font=\footnotesize]{TLM} (ad.east -| router.west);
+  \draw[->, dashed] ([xshift=-4mm]ibex.south) -- node[left, font=\footnotesize]{req, addr} ([xshift=-4mm]arb.north);
+  \draw[->, dashed] ([xshift=4mm]arb.north) -- node[right, font=\footnotesize]{gnt} ([xshift=4mm]ibex.south);
+
+  \node[mdl, right=10mm of router.north east, anchor=north west, yshift=9mm] (m1) {Sram (IMEM+DMEM) \hfill \texttt{0100\_0000}};
+  \node[mdl, below=1mm of m1] (m2) {EndOfTest \hfill \texttt{0102\_0380}};
+  \node[mdl, below=1mm of m2] (m3) {Gpio \hfill \texttt{0103\_0000}};
+  \node[mdl, below=1mm of m3] (m4) {Uart \hfill \texttt{0103\_0100}};
+  \node[mdl, below=1mm of m4] (m5) {Spi \hfill \texttt{0103\_0200}};
+  \node[mdl, below=1mm of m5] (m6) {CtrlRegs \hfill \texttt{0104\_0000}};
+  \node[mdl, below=1mm of m6] (m7) {StudentArea \hfill \texttt{0105\_0000}};
+  \foreach \i in {1,...,7} \draw[->] (router.east) -- (m\i.west);
+\end{tikzpicture}
+\caption{Structure of the VP. Solid arrows carry OBI signals or TLM transactions; the dashed arrows show that the arbiter observes the requests of both Ibex ports and drives their grants. The addresses are the base addresses of the RTL address map (hexadecimal, without the \texttt{0x} prefix).}
+\label{fig:arch}
+\end{figure}
+
+\paragraph{CPU.}
+We verilate the \code{ibex\_top\_tracing} module with the same parameters as the SoC.
+It runs on a 10\,ns SystemC clock, like the 100\,MHz RTL, and its tracer writes the same instruction trace as in Questa, which our accuracy check compares.
+
+\paragraph{OBI adapters.}
+Each Ibex port is connected to an adapter that turns every granted OBI request into a TLM \code{b\_transport} call.
+The adapter rounds the delay returned by the target up to whole clock cycles, with a minimum of one, and raises \code{rvalid} with the read data after that many cycles.
+
+\paragraph{Arbiter.}
+The adapters alone would grant every request at once, which is wrong when both ports compete.
+The arbiter reproduces the grant timing of the OBI crossbar.
+It keeps a state for each target (IMEM, DMEM, controller, peripherals, DTU subsystem); each target serves one request at a time, and when an instruction fetch and a data access want the same target, they are granted in turn.
+An SRAM cannot accept a request in the cycle after it accepted one, because the RTL SRAM drops its grant while it answers.
+The APB bridge delays the grant by one cycle, and by two cycles for the DTU subsystem, whose internal APB arbiter adds a setup cycle.
+
+\paragraph{Router and models.}
+The router forwards each transaction to the model that owns its address.
+Every model is a TLM target that adds one clock cycle to the delay.
+\code{Sram} holds IMEM and DMEM, into which we write the program before the simulation starts instead of loading it over JTAG.
+\code{EndOfTest} receives the status word of \code{crt0.S} and stops the simulation.
+\code{CtrlRegs} holds the controller registers, including the boot address, the fetch enable and the reset and clock controls of the student subsystems.
+\code{Uart}, \code{Gpio} and \code{Spi} model the peripherals at register level, and \code{StudentArea} models the memory and registers of the DTU subsystem and the status registers of the analog block.
+
+\subsection{Calibration}
+
+Table~\ref{tab:calib} lists all timing parameters of the VP.
+We read each value from waveforms of the RTL simulation of the programs \code{hello}, \code{dtutest} and \code{dtu\_base\_test}, and from a capture of a collision between an instruction fetch and a data load in IMEM.
+
+\begin{table}[t]
+\centering
+\caption{Timing parameters of the VP and the RTL observation each one is calibrated on.}
+\label{tab:calib}
+\small
+\begin{tabular}{@{}l c L{8.6cm}@{}}
+\toprule
+Parameter & Value & Observation in the RTL waveforms \\
+\midrule
+Latency of every model & 1 cycle & IMEM, DMEM and controller: grant in the request cycle, response in the next cycle. \\
+SRAM grant gap & 1 cycle & The SRAM drops its grant while \code{rvalid} is high; consecutive accepts are 20\,ns apart. \\
+APB grant delay & 1 cycle & UART write: grant one cycle after the request, response one cycle after the grant. \\
+DTU grant delay & 2 cycles & DTU write: APB ready and grant two cycles after the request. \\
+Shared target & serialised & Fetch and load to IMEM are accepted one after the other. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Verification flow and test programs}
+
+The command \code{make -C vp ref TEST=<name>} runs a program in Questa and stores its trace, UART output, exit code and hex file.
+\code{make -C vp check} runs every stored program on the VP and compares the exit code, the UART bytes, and the address and retirement cycle of every executed instruction.
+A program passes only if all of these are identical.
+
+Besides the upstream firmware and small tests of each model, we wrote six timing microbenchmarks, each aimed at one part of the VP: the fetch timing of the SRAM (\code{alu}), the refetch after a jump (\code{branch}), data accesses (\code{dmem}), fetches and data accesses competing for IMEM (\code{imem}), the controller and the APB bridge (\code{periph}), and arbitration between targets (\code{mix}).
+Each one times a block of 16 and a block of 64 identical instructions with the \code{mcycle} counter.
+The fixed cost of reading the counter cancels in the difference, which gives the cost of 48 instructions.
+
+For the speed measurements we added a separate build in \code{vp/benchmark} with a wall-clock timer around the simulation, and a program \code{vp\_benchmark} that loops over arithmetic, multiplications, branches and DMEM accesses.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Accuracy}
+
+All 17 programs pass the comparison, so the cycle error is zero for each of them.
+Table~\ref{tab:acc} groups them.
+The upstream firmware was written by the SoC developers and runs without modification.
+We wrote the timing microbenchmarks after the calibration, and they matched the RTL without any change to the models, so they test the VP on programs that were not used to tune it.
+Table~\ref{tab:cpi} shows the costs they measure, which are identical in the VP and in the RTL.
+
+\begin{table}[t]
+\centering
+\caption{Programs compared with the RTL. Instructions and cycles are summed over each group.}
+\label{tab:acc}
+\small
+\begin{tabular}{@{}l l r r r@{}}
+\toprule
+Group & Programs & Instructions & RTL cycles & Error \\
+\midrule
+Upstream firmware & \code{blink}, \code{hello}, \code{gpio}, & 66\,736 & 134\,039 & 0 \\
+ & \code{spi}, \code{reg\_ctrl} & & & \\[2pt]
+Model tests & \code{vp\_arbiter}, \code{vp\_dmem}, \code{vp\_o2\_imem}, & 2\,507 & 6\,109 & 0 \\
+ & \code{vp\_gpio}, \code{vp\_spi}, \code{vp\_student} & & & \\[2pt]
+Microbenchmarks & \code{alu}, \code{branch}, \code{dmem}, & 1\,676\,471 & 3\,523\,970 & 0 \\
+ & \code{imem}, \code{periph}, \code{mix} & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Cycles per instruction measured by the microbenchmarks; the VP and the RTL give the same values.}
+\label{tab:cpi}
+\small
+\begin{tabular}{@{}l L{4.8cm} L{7.4cm}@{}}
+\toprule
+Benchmark & Part of the VP tested & Cycles per instruction \\
+\midrule
+\code{alu} & fetch timing of the SRAM & \code{addi}: 2 \\
+\code{branch} & refetch after a jump & taken branch or jump: 4; not taken: 2 \\
+\code{dmem} & data accesses to the SRAM & \code{lw}: 2; \code{sw}: 2; \code{lw} followed by its use: 4 \\
+\code{imem} & fetch and data competing for IMEM & \code{lw}: 4; \code{sw}: 4 \\
+\code{periph} & controller and APB bridge & controller access: 2; UART access: 3 \\
+\code{mix} & arbitration between targets & UART + controller: 5; UART + DMEM: 5; DMEM + IMEM: 6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Speed}
+
+We made all measurements on one laptop (Intel Core i7-1260P, 16\,GB RAM, Windows~11) with Questa Altera Starter Edition 2025.2.
+The VP values are medians of five runs made in one session.
+Measurements on different days varied by up to 25\,\%, so the rates should be read with that accuracy.
+
+\paragraph{Simulation rate.}
+Questa also simulates about 10\,ms of reset and JTAG loading before the program starts, which the VP skips.
+To compare only the simulation of the program, we built \code{vp\_benchmark} with 100 and with 300 iterations and ran both versions on both simulators.
+The rate is the difference in simulated cycles (346\,718) divided by the difference in wall-clock time, so everything except the 200 extra iterations cancels.
+Table~\ref{tab:rate} and Figure~\ref{fig:rate} give the result.
+Questa always writes the instruction trace, so the fair comparison is with the tracer of the VP turned on: the VP is then about 650 times faster.
+
+\begin{table}[t]
+\centering
+\caption{Simulation rate measured with \code{vp\_benchmark} at 100 and 300 iterations.}
+\label{tab:rate}
+\small
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+Simulator & Wall, 100 it.\ (s) & Wall, 300 it.\ (s) & Rate (cycles/s) & Speed-up \\
+\midrule
+Questa (RTL) & 1153 & 1834 & 510 & 1$\times$ \\
+VP, tracer on & 0.784 & 1.839 & 329\,000 & $\approx$650$\times$ \\
+VP, tracer off & 0.497 & 1.171 & 514\,000 & $\approx$1000$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{speed_rate.pdf}
+\caption{Simulation rate of Questa and of the VP (logarithmic scale).}
+\label{fig:rate}
+\end{figure}
+
+\paragraph{Whole programs.}
+Table~\ref{tab:whole} gives the wall-clock time of each microbenchmark from start to end.
+These speed-ups are larger than the ratio of the rates, because Questa also simulates the reset, the JTAG loading and the 4320 cycles the UART needs to send each character, which the VP skips.
+Figure~\ref{fig:bench} shows the rate of the VP for each microbenchmark.
+
+\begin{table}[t]
+\centering
+\caption{Wall-clock time of each microbenchmark run from start to end. The speed-up compares Questa with the VP's tracer on.}
+\label{tab:whole}
+\small
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+Benchmark & Questa (s) & VP, tracer on (s) & VP, tracer off (s) & Speed-up \\
+\midrule
+\code{alu} & 2276 & 1.357 & 0.881 & $\approx$1700$\times$ \\
+\code{branch} & 3874 & 1.558 & 1.055 & $\approx$2500$\times$ \\
+\code{dmem} & 3582 & 1.467 & 0.965 & $\approx$2400$\times$ \\
+\code{imem} & 3134 & 1.079 & 0.723 & $\approx$2900$\times$ \\
+\code{periph} & 4852 & 2.642 & 1.755 & $\approx$1800$\times$ \\
+\code{mix} & 2467 & 1.985 & 1.321 & $\approx$1200$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{speed_benchmarks.pdf}
+\caption{Simulation rate of the VP for each microbenchmark, computed as simulated cycles divided by wall-clock time.}
+\label{fig:bench}
+\end{figure}
+
+\paragraph{What the speed depends on.}
+The rate is almost the same for every microbenchmark, 340\,000--353\,000 cycles/s with the trace and 520\,000--531\,000 without it, although each microbenchmark exercises different models.
+Adding the GPIO, SPI and student subsystem models did not make the VP slower either.
+We conclude that most of the simulation time is spent in the Verilated Ibex rather than in our TLM models, and that writing the trace takes about a third of the time.
+
+Table~\ref{tab:opts} shows the effect of the build options.
+Compiling with \code{-O3}, or with Verilator's \code{--x-initial fast}, changes the rate by less than 2\,\%, which is within the measurement noise.
+Verilator's \code{--threads 2} makes the VP about 10\,\% slower, because the work of one clock edge of Ibex is too small to be shared efficiently between two cores.
+We therefore keep \code{-O2} on a single thread.
+
+\begin{table}[t]
+\centering
+\caption{Simulation rate of the VP with different build options, measured as in Table~\ref{tab:rate}.}
+\label{tab:opts}
+\small
+\begin{tabular}{@{}l r r@{}}
+\toprule
+Build options & Tracer on (cycles/s) & Tracer off (cycles/s) \\
+\midrule
+\code{-O2} (default) & 329\,000 & 514\,000 \\
+\code{-O3} & 332\,000 & 520\,000 \\
+\code{-O3}, \code{--x-initial fast} & 335\,000 & 518\,000 \\
+\code{-O2}, \code{--threads 2} & 301\,000 & 453\,000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations and challenges}
+\label{sec:limitations}
+
+\paragraph{Behaviour that is not modelled.}
+Our UART sends each character in zero time instead of 4320 cycles, and its status register always reads ``empty'', so a program that polls this register or depends on the transmit time does not match the RTL.
+The GPIO model leaves out the input synchronizer, changing pins and the interrupt line.
+The SPI model leaves out the transfer time, the bits on the wires, the command, address and quad modes, and the interrupt lines.
+We did not model the Leros processor of the DTU subsystem, its UART, GPIO and Ponte, or the analog block; an access to a tie-off subsystem, which blocks forever in the RTL, stops the VP with a message.
+The VP has no interrupts and no JTAG or debug module.
+Finally, a read of an unmapped controller register returns 0, while the RTL returns the value of the previous read.
+Misaligned data accesses and misaligned fetches of compressed instructions are modelled but not covered by a timing benchmark.
+Since all our programs match the RTL exactly, the VP can mainly be wrong for a program that uses one of these features; \code{make -C vp check} detects such a difference as soon as a Questa reference of the program exists.
+
+\paragraph{Limitations of the measurements.}
+We used the VP only under Windows with MSYS2, all speed numbers come from one laptop, and each Questa time comes from a single run, since one run takes up to 81 minutes and the licence allows only one simulation at a time.
+
+\paragraph{Challenges.}
+Several problems outside the models cost us time.
+At first the programs failed on the VP because Ibex did not start in machine mode, until we found that it only does so after a falling edge of the reset; \code{main.cpp} now drives the reset high for 1\,ns before pulling it low.
+The hex files produced by \code{sw/Makefile} under MSYS2 were corrupted: a leftover carriage return split instruction words, and the byte swap dropped the last bytes of programs whose length was not a multiple of four.
+We fixed both in the Makefile, which also affects the Questa flow.
+Building the toolchain needed care: a SystemC built with Visual Studio does not link with the MSYS2 GCC, and Verilator's default \code{-Os} fails to link with this GCC, so we build with \code{-O2}.
+The RTL source was misleading in one place: the address rules of the student interconnect list the subsystems in the reverse order of the hardware, which we only resolved by measuring in Questa.
+Finally, every new reference or speed measurement in Questa took up to an hour and a half, which limited how many programs and repetitions we could run, and the speed measurements varied by up to 25\,\% between days, so we repeated all VP measurements in a single session.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We built a virtual prototype of the Didactic SoC that combines the Verilated Ibex RTL with calibrated SystemC/TLM-2.0 models of the rest of the SoC.
+
+The first two objectives are fully met.
+Five unmodified programs of the SoC give the same UART output and exit code as the RTL.
+With only a handful of timing parameters, read from RTL waveforms, the VP reproduces the RTL cycle for cycle on all 17 programs we compared, including the microbenchmarks we wrote after the calibration.
+This is a stronger result than we expected in the proposal, where we planned to report an error, and we did not need to drop any peripheral to reach it.
+
+The third objective is mostly met.
+The VP simulates about 329\,000 cycles per second with the instruction trace, about 650 times faster than Questa and above the range we expected, which turns runs of an hour into runs of a few seconds.
+We measured the effect of \code{-O3}, \code{--threads} and the trace.
+We did not build a second version of the TLM models with more or less detail, but the equal rates of the microbenchmarks and the unchanged rate after adding three models show that most of the simulation time is spent in the Verilated CPU.
+Further speed would therefore have to come from the CPU model rather than from the TLM models.
+
+Both deliverables are in our repository~\cite{repo}: the VP with its benchmark programs and Questa references, and a README that explains how to reproduce every result.
+The main open points are the timing of the UART transmission and the missing interrupts and subsystem processors, which would be the next steps to make the VP usable for all the software of the SoC.
+
+\section{Individual contributions}
+\label{sec:contributions}
+
+\begin{description}[leftmargin=0pt, itemsep=3pt]
+  \item[Giovanni Carpenedo] analysed the RTL and its waveforms to establish the address map and the bus timing, set up the Verilator build, wrote the VP models (SRAM, router, OBI adapters, arbiter, controller registers, UART, GPIO, SPI and student subsystems) and their tests, and built the Questa reference and comparison flow (\code{make -C vp ref} and \code{check}).
+  \item[Frédéric Kah] found and fixed the reset problem and the corruption of the hex files, wrote the six timing microbenchmarks and recorded their Questa references, built the speed version of the VP and the \code{vp\_benchmark} program, made all speed measurements and figures, and wrote the README and this report.
+  \item[Jointly] we wrote the project proposal, discussed the calibration of the timing parameters, and reviewed each other's work and the documentation.
+\end{description}
+
+\begin{thebibliography}{9}
+\small
+\bibitem{repo} F.~Kah and G.~Carpenedo, \emph{Didactic-SoC-Modelling}, 2027. \url{https://github.com/gcarpenedo/Didactic-SoC-Modelling}
+\bibitem{didactic} Edu4Chip, \emph{Didactic SoC}. \url{https://github.com/Edu4Chip/Didactic-SoC}
+\bibitem{ibex} lowRISC, \emph{Ibex RISC-V Core Documentation}. \url{https://ibex-core.readthedocs.io}
+\bibitem{verilator} W.~Snyder et al., \emph{Verilator}, version 5.054. \url{https://verilator.org}
+\bibitem{ieee1666} IEEE, \emph{IEEE Standard for Standard SystemC Language Reference Manual}, IEEE Std 1666-2023.
+\bibitem{obi} OpenHW Group, \emph{OBI (Open Bus Interface) Specification}. \url{https://github.com/openhwgroup/obi}
+\bibitem{apb} Arm, \emph{AMBA APB Protocol Specification}, IHI 0024.
+\end{thebibliography}
+
+\end{document}
