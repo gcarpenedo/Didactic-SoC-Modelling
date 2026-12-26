@@ -109,3 +109,6 @@ The `-O2` rates here are 10 to 25 % higher than in the previous section, for the
 The measurements were made on a laptop on different days,
 and its speed varies with temperature and power settings,
 so the rates in this document should be read as accurate to about 25 %.
+
+The project proposal expected the VP to simulate 100 000 to 200 000 cycles per second; the measured 263 000 to 459 000 cycles per second is above that range.
+The level of detail of the TLM models has little effect on this speed: the rate changes little between benchmarks that access different models, and adding the GPIO, SPI and student subsystem models did not slow the VP down, so most of the simulation time is spent in the Verilated Ibex.
