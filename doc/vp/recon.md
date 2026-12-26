@@ -13,9 +13,9 @@ Scope: behavioral VP of the Didactic SoC. This note keeps only facts that affect
 | Debug | `0x01020000` | 64 KiB | End-of-test status word `0x01020380` |
 | Peripherals | `0x01030000` | 64 KiB | GPIO `+0x000`, UART `+0x100`, SPI `+0x200` |
 | Controller | `0x01040000` | 64 KiB | Boot register `0x01040180` |
-| Student windows | `0x01050000` | five 4 KiB windows | Analog `+0x0000`, KTH `+0x1000`, DTU `+0x2000`, TUM `+0x3000`, IMT `+0x4000` |
+| Student windows | `0x01050000` | five 4 KiB windows | IMT `+0x0000`, TUM `+0x1000`, DTU `+0x2000`, KTH `+0x3000`, Analog `+0x4000` (window k = APB_k = subsystem k, measured) |
 
-Use the upstream DTU window `0x01052000`-`0x01052fff`; the alternate DTU fork map starting at `0x01060000` is not used. Target 2/APB_2 wires to `i_dtu_ss_wrapper`. IMT, KTH, and TUM are simulation tie-offs.
+Use the upstream DTU window `0x01052000`-`0x01052fff`; the alternate DTU fork map starting at `0x01060000` is not used. Target 2/APB_2 wires to `i_dtu_ss_wrapper`. IMT, KTH, and TUM are simulation tie-offs. The `idx` fields of the address rules in `obi_icn_ss.sv` (and `sysctrl_obi_xbar.sv`) list the targets in the opposite order, but in Questa a read of `0x01050000` selects APB_0 (IMT), as the upstream tests `ss_analog_test` (`0x01054000`) and `kthtest` (`0x01053000`) expect.
 
 ## Core, reset, and completion
 

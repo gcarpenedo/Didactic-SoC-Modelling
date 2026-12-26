@@ -59,6 +59,11 @@ SC_MODULE(CtrlRegs) {
         delay += sc_core::sc_time(10, sc_core::SC_NS);
     }
 
+    // read a register without a bus transaction 
+    uint32_t peek(uint64_t offset) const {
+        return regs_[offset / 4];
+    }
+
 private:
     // one slot per 32-bit word, from 0x000 to 0x184
     static constexpr size_t NUM_REGS = 0x188 / 4;

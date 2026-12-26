@@ -19,6 +19,7 @@ SC_MODULE(ObiArbiter) {
         DMEM, 
         CTRL, 
         PERIPH,
+        DTU,
         OTHER
     };
 
@@ -33,6 +34,9 @@ SC_MODULE(ObiArbiter) {
         Master priority = Master::I;
         Master reserved = Master::NONE;
         bool reserved_contention = false;
+        // cycles a request waits while busy before gnt (DTU: 2) and how many it waited
+        unsigned setup_cycles = 1;
+        unsigned waited = 0;
     };
 
     struct ArbitrationResult {
@@ -44,6 +48,7 @@ SC_MODULE(ObiArbiter) {
     TargetState dmem_state_;
     TargetState ctrl_state_;
     TargetState periph_state_;
+    TargetState dtu_state_;
     TargetState other_state_;
 
     // when the state changes, gnt must be updated even if req does not change
@@ -52,6 +57,9 @@ SC_MODULE(ObiArbiter) {
     SC_CTOR(ObiArbiter) {
         // PERIPH goes through an APB bridge (1 cycle latency)
         periph_state_.busy = true;
+        // DTU window: its internal APB arbiter adds one more setup cycle
+        dtu_state_.busy = true;
+        dtu_state_.setup_cycles = 2;
 
         // decide gnt 
         SC_METHOD(decide_gnt_method);
@@ -76,7 +84,11 @@ private:
         if ((addr & 0xFFFF0000U) == 0x01040000U) {
             return Target::CTRL; 
         } 
-        if ((addr & 0xFFFF0000U) == 0x01030000U) {
+        if ((addr & 0xFFFFF000U) == 0x01052000U) {
+            return Target::DTU;
+        }
+        if ((addr & 0xFFFF0000U) == 0x01030000U ||
+            (addr & 0xFFFF0000U) == 0x01050000U) {
             return Target::PERIPH; 
         } 
         return Target::OTHER; 
@@ -92,6 +104,8 @@ private:
                 return ctrl_state_;
             case Target::PERIPH:
                 return periph_state_;
+            case Target::DTU:
+                return dtu_state_;
             case Target::OTHER:
             default:
                 return other_state_;
@@ -108,6 +122,8 @@ private:
                 return ctrl_state_;
             case Target::PERIPH:
                 return periph_state_;
+            case Target::DTU:
+                return dtu_state_;
             case Target::OTHER:
             default:
                 return other_state_;
@@ -158,8 +174,8 @@ private:
                                 decode_target(d_addr.read()) : 
                                 Target::OTHER;
         
-        const Target targets[5] = {Target::IMEM, Target::DMEM, 
-            Target::CTRL, Target::PERIPH, Target::OTHER};
+        const Target targets[6] = {Target::IMEM, Target::DMEM, 
+            Target::CTRL, Target::PERIPH, Target::DTU, Target::OTHER};
         for (Target t : targets) {
             const TargetState& st = state_for(t);
 
@@ -195,8 +211,8 @@ private:
                                 decode_target(d_addr.read()) : 
                                 Target::OTHER;
         
-        const Target targets[5] = {Target::IMEM, Target::DMEM, 
-            Target::CTRL, Target::PERIPH, Target::OTHER};
+        const Target targets[6] = {Target::IMEM, Target::DMEM, 
+            Target::CTRL, Target::PERIPH, Target::DTU, Target::OTHER};
         for (Target t : targets) {
             TargetState& st = state_for(t);
 
@@ -207,16 +223,20 @@ private:
 
             if (arb.winner == Master::NONE) {
                 // no winner: free memory
-                if (t == Target::PERIPH) st.busy = true; 
-                else st.busy = false; 
+                if (t == Target::PERIPH || t == Target::DTU) st.busy = true;
+                else st.busy = false;
+                st.waited = 0;
 
                 st.reserved = Master::NONE; 
                 st.reserved_contention = false; 
             } else if ((t != Target::OTHER) && st.busy) {
                 // busy case
                 st.reserved = arb.winner; 
-                st.reserved_contention = arb.contention; 
-                st.busy = false; 
+                st.reserved_contention = arb.contention;
+                if (++st.waited >= st.setup_cycles) {
+                    st.busy = false;
+                    st.waited = 0;
+                }
             } else {
                 // free case
                 const bool winner_present = 
